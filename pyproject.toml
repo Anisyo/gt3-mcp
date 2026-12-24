@@ -1,0 +1,19 @@
+[project]
+name = "gt3-mcp"
+version = "0.1.0"
+description = "MCP server for Mitsubishi GT Designer3 (GOT2000) projects (.GTX): read and draw screens without GUI automation"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2"]
+
+[project.scripts]
+gt3-mcp = "gt3mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["gt3mcp"]
+
+[tool.setuptools.package-data]
+gt3mcp = ["schema.json"]

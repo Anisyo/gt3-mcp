@@ -1,0 +1,814 @@
+{
+"keys": {
+"Screen": [
+"Background",
+"IsUseCommonDesign",
+"PopupAlarmSetting",
+"SizeXY",
+"Title",
+"Transparency",
+"TransparentColor",
+"WindowPreview"
+],
+"ScreenKeyWindowCustom": [
+"AsciiWindow",
+"IsPrioritizedScreenSettingForKeyCursorMove",
+"KeyInput",
+"KeyWindow"
+],
+"Lamp": [
+"AllRegion",
+"AnchorNo",
+"CategoryID",
+"CommentGroup",
+"FigureType",
+"FrameColor",
+"IsSameOnOffTextSetting",
+"MonitorDevice",
+"ObjectID",
+"ObjectRegion",
+"ObjectType",
+"OffsetDevice"
+],
+"Lamp/DisplayCase": [
+"Blink",
+"CommentGroupFont",
+"CommentNo",
+"Font",
+"Formula",
+"IsUseCommentGroupFontAttribute",
+"LampBrush",
+"LampFrame",
+"WindowsFont"
+],
+"DisplayCase/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"OriginalFrameWidth",
+"ResizeFrameType",
+"ResizeFrameWidth",
+"Title"
+],
+"PngImage": [
+"CategoryID",
+"ImageFilePos",
+"ObjectID",
+"Region"
+],
+"DisplayCase/ObjectLabel": [
+"Layout",
+"String"
+],
+"Text": [
+"AnchorNo",
+"CategoryID",
+"Font",
+"LineLayout",
+"ObjectID",
+"Region",
+"String",
+"WindowsFont"
+],
+"Text/FontImage": [
+"ImageFilePos",
+"SizeXY"
+],
+"TouchSwitch": [
+"AllRegion",
+"AnchorNo",
+"AutoAdjustMinimumFontSize",
+"AutoRepeatCycle",
+"AutoRepeatDelay",
+"Buzzer",
+"CJK",
+"CategoryID",
+"CommentGroup",
+"Delay",
+"DisplayControlDevice",
+"DisplayTrigger",
+"FigureType",
+"InputSecurityLevel",
+"InputTrigger",
+"InterLock",
+"IsAutoRepeat",
+"IsSameOnOffTextSetting",
+"ObjectID",
+"ObjectRegion",
+"ObjectType",
+"OffsetDevice",
+"ResponseRegion"
+],
+"TouchSwitch/DisplayCase": [
+"Blink",
+"CommentGroupFont",
+"CommentNo",
+"Font",
+"IsBlinkShapeOnly",
+"IsUseCommentGroupFontAttribute",
+"SwitchBrush",
+"SwitchFrame",
+"Type",
+"WindowsFont"
+],
+"Rectangle": [
+"AnchorNo",
+"Brush",
+"CategoryID",
+"CornerSize",
+"ExType",
+"ObjectID",
+"Pen",
+"Region",
+"Use",
+"Xglue",
+"Yglue"
+],
+"ObjectLabel/FontImage": [
+"ImageFilePos",
+"SizeXY"
+],
+"TouchSwitch/Actions": [
+"Action",
+"KeyCode",
+"KeyCodeUserID",
+"Order"
+],
+"Actions/ScreenChangeActionBase": [
+"ScreenNo"
+],
+"ClockPrint": [
+"AnchorNo",
+"CategoryID",
+"DateFormat",
+"DatePadding",
+"DateType",
+"Delimiter",
+"Font",
+"FormatField",
+"ObjectID",
+"ObjectRegion",
+"TimePadding",
+"TimeType"
+],
+"TemplateInformation": [
+"Links",
+"ObjectID",
+"Region",
+"Title"
+],
+"TemplateInformation/TextAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/ColorAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/FontAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/TextSizeAttributeGroup": [
+"Link",
+"Title"
+],
+"Group": [
+"CategoryID"
+],
+"ClockPrint/ObjectCommon": [
+"UserName"
+],
+"Line": [
+"AnchorNo",
+"CategoryID",
+"ObjectID",
+"Pen",
+"Points",
+"Use",
+"Xglue",
+"Yglue"
+],
+"TemplateInformation/BitAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/WordAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/NumAttributeGroup": [
+"Link",
+"Title"
+],
+"TemplateInformation/ShapeAttributeGroup": [
+"Link",
+"Title"
+],
+"CommentPrint": [
+"Alignment",
+"AnchorNo",
+"AutoAdjustMinimumFontSize",
+"CategoryID",
+"CommentGroup",
+"DataOperation",
+"Font",
+"MonitorDevice",
+"ObjectID",
+"ObjectRegion",
+"ObjectType",
+"PreviewNo",
+"VAlignment"
+],
+"CommentPrint/ObjectCommon": [
+"UserName"
+],
+"CommentPrint/DisplayCase": [
+"CaseFont",
+"CommentNo",
+"Formula",
+"OverrideCommentAttr",
+"PlateColor",
+"String"
+],
+"NumberPrint": [
+"Alignment",
+"AnchorNo",
+"CategoryID",
+"DataOperation",
+"DisplayControlDevice",
+"DisplayFormatString",
+"DisplayTrigger",
+"Font",
+"FrameColor",
+"IsAutoCalc",
+"IsIncludeSign",
+"IsOffDisplay",
+"MonitorDevice",
+"NumberFormat",
+"ObjectID",
+"ObjectRegion",
+"PreviewValueString"
+],
+"NumberPrint/ObjectCommon": [
+"UserName"
+],
+"NumberPrint/DisplayCase": [
+"CaseFont",
+"PlateColor"
+],
+"TouchSwitch/ObjectCommon": [
+"UserName"
+],
+"Lamp/ObjectCommon": [
+"UserName"
+],
+"Actions/WordAction": [
+"ImmediateValue",
+"IndirectDevice",
+"ResetSetting",
+"WriteDevice"
+],
+"AlarmDisplay": [
+"AlarmFont",
+"CategoryID",
+"CursorFont",
+"DisplayHeadRow",
+"IsUseWindowsFontComment",
+"LinePen",
+"NumberofRows",
+"ObjectID",
+"ObjectRegion",
+"ObservationUserAlarmID",
+"PlateColor",
+"Sort",
+"SortMode",
+"SpaceXY",
+"TitleFont",
+"TouchMode",
+"UserID"
+],
+"AlarmDisplay/OccurColumn": [
+"AllFormat",
+"DateFormat",
+"DatePadding",
+"DateType",
+"Delimiter",
+"DisplayOrder",
+"IsSyncLanguageSwitching",
+"TimePadding",
+"TimeType",
+"Title",
+"Width"
+],
+"AlarmDisplay/CommentColumn": [
+"DisplayOrder",
+"Title",
+"Width"
+],
+"AlarmDisplay/TextColorSwitching": [
+"FixedColors",
+"Style"
+],
+"AlarmDisplay/RestoredColumn": [
+"AllFormat",
+"DateFormat",
+"DateType",
+"Delimiter",
+"DisplayOrder",
+"TimePadding",
+"TimeType",
+"Title",
+"Width"
+],
+"AlarmDisplay/CheckedColumn": [
+"AllFormat",
+"DateFormat",
+"DateType",
+"Delimiter",
+"DisplayOrder",
+"TimePadding",
+"TimeType",
+"Title",
+"Width"
+],
+"Polygon": [
+"Brush",
+"CategoryID",
+"ObjectID",
+"Pen",
+"Points",
+"Use"
+],
+"Polyline": [
+"CategoryID",
+"ObjectID",
+"Pen",
+"Points",
+"Use"
+],
+"Bitmap": [
+"BPP",
+"CategoryID",
+"ImageFilePos",
+"ObjectID",
+"Region",
+"TransparentColor"
+],
+"Actions/ScreenChangeActionWindow1": [
+"ScreenNo"
+],
+"ScreenKeyWindowCustom/CursorMoveExGTD3": [
+"CursorMode"
+],
+"ScreenKeyWindowCustom/KeyWindowDisplayExGTD3": [
+"DisplayAction",
+"EraseAction",
+"InputConfirmDialog",
+"InputRangeCheck",
+"IsEraseWhenEnterPress"
+],
+"Actions/ScreenChangeActionWindowS": [
+"ScreenNo"
+],
+"Actions/ScreenChangeActionWindow2": [
+"ScreenNo"
+],
+"OverlayScreen/Overlay": [
+"Id",
+"ObjectID",
+"Point"
+],
+"ScriptSetting/Script": [
+"DeviceType",
+"No",
+"Trigger",
+"Trigger100ms"
+],
+"AsciiPrint": [
+"CategoryID",
+"DisplayWidth",
+"Font",
+"FrameColor",
+"MonitorDevices",
+"ObjectID",
+"ObjectRegion",
+"PlateColor"
+],
+"AsciiPrint/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"NumberPrint/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"PartsPrint": [
+"CategoryID",
+"DisplayTrigger",
+"DrawMode",
+"Layer",
+"ObjectID",
+"ObjectRegion",
+"ObjectType"
+],
+"PartsPrint/DisplayCase": [
+"PartsNo"
+],
+"AlarmDisplay/SwitchingDevices": [
+"LevelDevice",
+"PriorityLevelDevice"
+],
+"KanjiConversion": [
+"IsCandidateWindow"
+],
+"NumberInput": [
+"Alignment",
+"CategoryID",
+"DataOperation1",
+"Font",
+"FrameColor",
+"InputFormula",
+"InputTrigger",
+"IsAutoCalc",
+"IsIncludeSign",
+"IsSeparatelyCases",
+"MonitorDevice",
+"NextID",
+"NumberFormat",
+"ObjectID",
+"ObjectRegion",
+"PreviewValueString"
+],
+"NumberInput/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"NumberInput/InputCase": [
+"Formula"
+],
+"AsciiInput": [
+"CategoryID",
+"CharSet",
+"DisplayWidth",
+"Font",
+"FrameColor",
+"InputTrigger",
+"IsKanjiConversion",
+"IsNullTerminate",
+"MonitorDevices",
+"NextID",
+"ObjectID",
+"ObjectRegion",
+"PlateColor"
+],
+"AsciiInput/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"Actions/ScreenChangeActionWindowS2": [
+"ScreenNo"
+],
+"NumberInput/DisplayCase": [
+"CaseFont",
+"PlateColor"
+],
+"WindowPosition": [
+"WindowPos1",
+"WindowPosS"
+],
+"BarGraph": [
+"CategoryID",
+"DisplayControlDevice",
+"IsOffDisplay",
+"MonitorDevices",
+"ObjectID",
+"ObjectRegion"
+],
+"BarGraph/GraphSpec": [
+"GraphInterval",
+"GraphWidth",
+"InnerFrame",
+"IsHorizontal",
+"Limit"
+],
+"BarGraph/GraphCase": [
+"Brush"
+],
+"BarGraph/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"JpegImage": [
+"CategoryID",
+"ImageFilePos",
+"ObjectID",
+"Region"
+],
+"SimpleAlarm": [
+"CategoryID",
+"Font",
+"MessageCommentGroup",
+"MonitorDevices",
+"ObjectID",
+"ObjectRegion",
+"PlateColor"
+],
+"Table": [
+"Brush",
+"CategoryID",
+"ColGridPos",
+"GridPen",
+"IntervalType",
+"ObjectID",
+"Pen",
+"Region",
+"RowGridPos"
+],
+"ObjectScript/Script": [
+"DeviceType",
+"ScriptSource",
+"ScriptType",
+"ScriptUserID",
+"Trigger"
+],
+"KeyWindowArea/Area": [
+"Font",
+"ObjectID",
+"Region",
+"Style",
+"Type"
+],
+"ScreenKeyWindowCustom/KeyWindowMoveExGTD3": [
+"KeyWindowMove"
+],
+"Ellipse": [
+"Brush",
+"CategoryID",
+"ObjectID",
+"Pen",
+"Region"
+],
+"Epie": [
+"Brush",
+"CategoryID",
+"ObjectID",
+"Pen",
+"Region",
+"StartEnd"
+],
+"GraphicalMeter": [
+"AllRegion",
+"CategoryID",
+"Font",
+"MonitorDevice",
+"ObjectID",
+"ObjectRegion"
+],
+"GraphicalMeter/ObjectLabel": [
+"Layout"
+],
+"GraphicalMeter/GraphSpec": [
+"Border1",
+"Border2",
+"DataAreaPos",
+"DataHeight",
+"DataWidth",
+"IsDisplayScale",
+"Limit",
+"MeterType",
+"NeedleLength",
+"NeedleWidth",
+"Preset",
+"PreviewValue",
+"ResizeFrameType",
+"ResizeFrameWidth",
+"Scale",
+"ScaleLabelFont",
+"ScaleLength",
+"ScalePos1",
+"ScalePosition",
+"ScaleTickPen",
+"SubScaleTickPen",
+"WarnDesign",
+"WarnLowerColor",
+"WarnMiddleColor",
+"WarnPos",
+"WarnUpperColor",
+"WarnWidth"
+],
+"GraphicalMeter/ObjectFrame": [
+"ExLibFolderNo",
+"Id",
+"Region",
+"Title"
+],
+"GraphicalMeter/FramePeriodImage": [
+"ImageFilePos",
+"SizeXY"
+],
+"GraphicalMeter/FrameCommaImage": [
+"ImageFilePos",
+"SizeXY"
+],
+"GraphicalMeter/DisplayCase": [
+"NeedleColor"
+]
+},
+"children": {
+"Screen": [
+"class:AlarmDisplay",
+"class:AsciiInput",
+"class:AsciiPrint",
+"class:BarGraph",
+"class:Bitmap",
+"class:ClockPrint",
+"class:CommentPrint",
+"class:Ellipse",
+"class:Epie",
+"class:GraphicalMeter",
+"class:Group",
+"class:JpegImage",
+"class:Lamp",
+"class:Line",
+"class:NumberInput",
+"class:NumberPrint",
+"class:PartsPrint",
+"class:PngImage",
+"class:Polygon",
+"class:Polyline",
+"class:Rectangle",
+"class:SimpleAlarm",
+"class:Table",
+"class:TemplateInformation",
+"class:Text",
+"class:TouchSwitch",
+"variable:Attribute"
+],
+"Screen/Attribute": [
+"class:KanjiConversion",
+"class:KeyWindowArea",
+"class:OverlayScreen",
+"class:ScreenGesture",
+"class:ScreenKeyWindowCustom",
+"class:ScriptSetting",
+"class:TriggerAction",
+"class:WindowPosition"
+],
+"Lamp": [
+"variable:DisplayCase",
+"variable:ObjectCommon"
+],
+"Lamp/DisplayCase": [
+"variable:ObjectFrame",
+"variable:ObjectLabel"
+],
+"DisplayCase/ObjectFrame": [
+"class:Bitmap",
+"class:Line",
+"class:PngImage",
+"class:Polygon",
+"class:Polyline",
+"class:Rectangle"
+],
+"Text": [
+"variable:FontImage"
+],
+"TouchSwitch": [
+"variable:Actions",
+"variable:DisplayCase",
+"variable:ObjectCommon"
+],
+"TouchSwitch/DisplayCase": [
+"variable:ObjectFrame",
+"variable:ObjectLabel"
+],
+"DisplayCase/ObjectLabel": [
+"variable:FontImage"
+],
+"TouchSwitch/Actions": [
+"variable:ScreenChangeActionBase",
+"variable:ScreenChangeActionWindow1",
+"variable:ScreenChangeActionWindow2",
+"variable:ScreenChangeActionWindowS",
+"variable:ScreenChangeActionWindowS2",
+"variable:WordAction"
+],
+"TemplateInformation": [
+"variable:BitAttributeGroup",
+"variable:ColorAttributeGroup",
+"variable:FontAttributeGroup",
+"variable:NumAttributeGroup",
+"variable:ShapeAttributeGroup",
+"variable:TextAttributeGroup",
+"variable:TextSizeAttributeGroup",
+"variable:WordAttributeGroup"
+],
+"Group": [
+"class:Bitmap",
+"class:ClockPrint",
+"class:CommentPrint",
+"class:JpegImage",
+"class:Lamp",
+"class:Line",
+"class:NumberInput",
+"class:NumberPrint",
+"class:Polyline",
+"class:Rectangle",
+"class:Text",
+"class:TouchSwitch"
+],
+"ClockPrint": [
+"variable:ObjectCommon"
+],
+"CommentPrint": [
+"variable:DisplayCase",
+"variable:ObjectCommon"
+],
+"NumberPrint": [
+"variable:DisplayCase",
+"variable:ObjectCommon",
+"variable:ObjectFrame",
+"variable:ObjectScript"
+],
+"AlarmDisplay": [
+"variable:CheckedColumn",
+"variable:CommentColumn",
+"variable:OccurColumn",
+"variable:RestoredColumn",
+"variable:SwitchingDevices",
+"variable:TextColorSwitching"
+],
+"ScreenKeyWindowCustom": [
+"variable:CursorMoveExGTD3",
+"variable:KeyWindowDisplayExGTD3",
+"variable:KeyWindowMoveExGTD3"
+],
+"OverlayScreen": [
+"variable:Overlay"
+],
+"ScriptSetting": [
+"variable:Script"
+],
+"AsciiPrint": [
+"variable:ObjectFrame"
+],
+"AsciiPrint/ObjectFrame": [
+"class:Rectangle"
+],
+"NumberPrint/ObjectFrame": [
+"class:Rectangle"
+],
+"PartsPrint": [
+"variable:DisplayCase"
+],
+"NumberInput": [
+"variable:DisplayCase",
+"variable:InputCase",
+"variable:ObjectFrame"
+],
+"NumberInput/ObjectFrame": [
+"class:Rectangle"
+],
+"AsciiInput": [
+"variable:ObjectFrame"
+],
+"AsciiInput/ObjectFrame": [
+"class:Rectangle"
+],
+"BarGraph": [
+"variable:GraphCase",
+"variable:GraphSpec",
+"variable:ObjectFrame"
+],
+"BarGraph/ObjectFrame": [
+"class:Rectangle"
+],
+"NumberPrint/ObjectScript": [
+"variable:Script"
+],
+"KeyWindowArea": [
+"variable:Area"
+],
+"GraphicalMeter": [
+"variable:DisplayCase",
+"variable:FrameCommaImage",
+"variable:FramePeriodImage",
+"variable:GraphSpec",
+"variable:ObjectFrame",
+"variable:ObjectLabel"
+],
+"GraphicalMeter/ObjectFrame": [
+"class:PngImage"
+]
+}
+}
