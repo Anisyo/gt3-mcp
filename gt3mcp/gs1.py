@@ -14,7 +14,19 @@ import re
 
 _LINE = re.compile(r'^(\t*)(?:(class|variable)\s+(\w+)(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s*/\*\s*(.*?)\s*\*/)?\s*\{|(\})|(\w+) = (.*))$')
 _VAL = re.compile(r'^"((?:[^"\\]|\\.)*)"([,;])(?:\s*/\*\s*(.*?)\s*\*/)?$')
+_CMT = re.compile(r'^\t*(/\*.*\*/)\s*$')
 WRAP = 80
+
+
+class Comment:
+    """a line that is only /* ... */ (e.g. the RecordHeaders legend in recipe files)"""
+    __slots__ = ('text',)
+
+    def __init__(self, text):
+        self.text = text
+
+    def __repr__(self):
+        return self.text
 
 
 class Prop:
@@ -123,6 +135,10 @@ def parse(text):
         if root is not None and not stack:
             trailer.append(ln)
             continue
+        mc = _CMT.match(ln)
+        if mc and stack:
+            stack[-1].items.append(Comment(mc.group(1)))
+            continue
         m = _LINE.match(ln)
         if not m:
             raise ValueError(f'GS1 line {i}: {ln!r}')
@@ -163,6 +179,8 @@ def dump(doc):
         for it in n.items:
             if isinstance(it, Node):
                 emit(it, d + 1)
+            elif isinstance(it, Comment):
+                out.append(f'{t}\t{it.text}')
             else:
                 ps = it.parts or ['']
                 tail = f' /* {it.tail} */' if it.tail is not None else ''

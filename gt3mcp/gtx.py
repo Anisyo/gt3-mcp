@@ -27,6 +27,8 @@ import gt3dev
 HERE = os.path.dirname(os.path.abspath(__file__))
 _zip = {}
 _lib = {}
+_lib3 = {}
+_ED = [2]     # edition of the project opened in this worker job (2 = GOT2000, 3 = GOT3000)
 
 
 def _assets():
@@ -43,13 +45,35 @@ def _lib_index():
     return _lib
 
 
-def parts(filter=''):
+def _lib3_index():
+    if not _lib3:
+        import json
+        f = os.path.join(_assets(), 'lib3', 'index.json')
+        if os.path.exists(f):
+            _lib3.update(json.load(open(f, encoding='utf-8')))
+    return _lib3
+
+
+def parts(filter='', edition=2):
     """library part titles available for image()/image_lamp() (harvested from this PC's projects: gt3_harvest)"""
     f = filter.lower()
-    return sorted(t for t in _lib_index() if f in t.lower())
+    return sorted(t for t in (_lib3_index() if edition == 3 else _lib_index()) if f in t.lower())
 
 
-def _z():
+APP2 = r'C:\Program Files (x86)\MELSOFT\GTD3_2000\App'
+APP3 = r'C:\Program Files (x86)\MELSOFT\GTD3_3000\App'
+
+
+def edition_of(path):
+    """3 = GOT3000 (GT Designer3 GOT3000, .GTY), 2 = GOT2000 (.GTX)"""
+    return 3 if os.path.splitext(path)[1].upper() == '.GTY' else 2
+
+
+def _z(edition=None):
+    if edition and not _zip:
+        os.environ['GT3MCP_GTD3_APP'] = APP3 if edition == 3 else APP2
+    if edition and _zip and _zip['APP'] != (APP3 if edition == 3 else APP2):
+        raise RuntimeError('GOT2000 and GOT3000 projects cannot be opened in the same worker job')
     if not _zip:
         g = {}
         exec(open(os.path.join(HERE, 'gtx_zip.py'), encoding='utf-8').read(), g)
@@ -63,8 +87,33 @@ COLORS = {'white': '#FFFF', 'black': '#0', 'red': '#F800', 'green': '#7E0', 'blu
           'darkred': '#8000', 'navy': '#10'}
 
 
+COLORS888 = {'white': '#FFFFFF', 'black': '#000000', 'red': '#FF0000', 'green': '#00FF00', 'blue': '#0000FF',
+             'yellow': '#FFFF00', 'lightgrey': '#BFBFBF', 'grey': '#7F7F7F', 'darkgrey': '#3F3F3F',
+             'cyan': '#00FFFF', 'magenta': '#FF00FF', 'orange': '#FF8000', 'darkgreen': '#007F00',
+             'darkred': '#800000', 'navy': '#000080'}
+
+
+def rgb888(c):
+    """GOT3000 colours: '#RRGGBB' | name | (r,g,b)"""
+    if isinstance(c, (tuple, list)):
+        return '#%02X%02X%02X' % tuple(c)
+    c = COLORS888.get(str(c).lower(), c)
+    if not re.fullmatch(r'#[0-9A-Fa-f]{6}', c):
+        raise ValueError(f'GOT3000 colour must be a name or #RRGGBB, got {c!r}')
+    return c.upper()
+
+
 def rgb565(c):
-    """'#F800' | 'red' | (r,g,b) -> '#XXXX'"""
+    """'#F800' | 'red' | (r,g,b) -> '#XXXX'  (GOT3000 project: 24-bit '#RRGGBB' without leading zeros)"""
+    if _ED[0] == 3:
+        if c is None or c == '-1':
+            return c
+        if isinstance(c, (tuple, list)):
+            v = (int(c[0]) << 16) | (int(c[1]) << 8) | int(c[2])
+        else:
+            s = COLORS888.get(str(c).lower(), str(c))
+            v = int(s.lstrip('#'), 16)
+        return '#%X' % v
     if isinstance(c, tuple):
         r, g, b = c
         return '#%X' % (((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3))
@@ -90,7 +139,16 @@ def dev(d, size=None, signed=True):
         return None
     if re.match(r'^[0-9A-F]+\.[0-9A-F]+(@[0-9A-F]+\.[0-9A-F]+)?/[biuI]$', d):
         return d
-    return gt3dev.encode(d, size, signed)
+    return gt3dev.encode(d, size, signed, _ED[0])
+
+
+def _font(color, size=None, bold=False, num=False):
+    """object font: GOT2000 outline gothic 'c,BO,1,24'; GOT3000 'c,BP,24x100%24' (numbers: no style)"""
+    c = rgb565(color)
+    if _ED[0] == 3:
+        st = '' if num else ('BP' if bold else 'P')
+        return f'{c},{st},{size}x100%{size}' if size else f'{c},{st}'
+    return f"{c},{'BO' if bold else 'O'},1,{size}"
 
 
 def _region(x1, y1, x2, y2):
@@ -169,7 +227,7 @@ class Screen:
             devs = {}
             for sub in n.walk():
                 for pr in sub.props():
-                    for t in re.findall(r'[0-9A-F]+\.[0-9A-F]+(?:@[0-9A-F]+\.[0-9A-F]+)?/[biuI]', pr.value):
+                    for t in re.findall(r'(?<![0-9A-F])[0-9A-F]+\.[0-9A-F]+(?:@[0-9A-F]+\.[0-9A-F]+)?/[biuIF]2?', pr.value):
                         try:
                             nm = gt3dev.decode(t)[0]
                         except Exception:
@@ -199,7 +257,8 @@ class Screen:
             n.set('CategoryID', str(category))
         oid = str(self._next_id())
         n.set('ObjectID', oid)
-        n.set('AnchorNo', oid)
+        if self.p.ed == 2:
+            n.set('AnchorNo', oid)
         if name:
             c = gs1.Node('variable', 'ObjectCommon')
             c.set('UserName', txt(name))
@@ -235,7 +294,7 @@ class Screen:
         w = width or int(max(len(l) for l in lines) * size * 0.6) + 2
         h = height or int(len(lines) * size * 1.0) + 2
         n = self._obj('Text', 3, region=_region(x, y, x + w, y + h))
-        n.set('Font', f"{rgb565(color)},{'BO' if bold else 'O'},1,{size}")
+        n.set('Font', _font(color, size, bold))
         n.set('String', txt(s))
         return n
 
@@ -259,7 +318,11 @@ class Screen:
 
     def lamp(self, device, x1, y1, x2, y2, label=None, on='green', off='darkgrey', text_color='white',
              size=16, frame='lightgrey', name=None, shape='rect'):
-        """shape 'rect' (flat rectangle, system library) or 'default' (GTD3's built-in oval lamp)"""
+        """shape 'rect' (flat rectangle, system library) or 'default' (GTD3's built-in oval lamp).
+        GOT3000: library lamp (vector, recoloured, label inside); shape='figure' = figure lamp."""
+        if self.p.ed == 3:
+            return self._lamp3(device, x1, y1, x2, y2, label, on, off, text_color, size, frame,
+                               shape if shape in ('figure',) else 'lib')
         r = _region(x1, y1, x2, y2)
         n = self._obj('Lamp', 2, objregion=r, name=name)
         n.set('ObjectType', 'B')
@@ -272,7 +335,7 @@ class Screen:
             c = gs1.Node('variable', 'DisplayCase', note=case)
             c.set('LampFrame', rgb565(frame))
             c.set('LampBrush', f'{rgb565(col)},#0,8')
-            c.set('Font', f'{rgb565(text_color)},BO,1,{size}')
+            c.set('Font', _font(text_color, size, True))
             if shape == 'rect':
                 f = gs1.Node('variable', 'ObjectFrame')
                 f.set('ExLibFolderNo', '32767')
@@ -289,9 +352,64 @@ class Screen:
             n.items.append(c)
         return n
 
+    LAMP3_DEFAULT = ('FA Material Lamp : L_01_0', 'FA Material Lamp : L_01_1')
+
+    def _lamp3(self, device, x1, y1, x2, y2, label, on, off, text_color, size, frame, shape):
+        """GOT3000 lamp. Default: Lamp object with the vector library frame GTD3 itself uses
+        ('FA Material Lamp : L_01_0/_1', recoloured off/on, label inside). shape='figure' (or library part
+        missing): figure lamp = Ellipse/Rectangle + LampAttribute (label not drawn)."""
+        tok = dev(device)
+        if not tok.endswith(('/b', '/b2')):
+            raise ValueError('lamp needs a bit device (M, X, D100.b0 ...)')
+        lib = _lib3_index()
+        if shape != 'figure' and all(x in lib for x in self.LAMP3_DEFAULT):
+            r = _region(x1, y1, x2, y2)
+            n = self._obj('Lamp', 2, objregion=r)
+            n.set('ObjectType', 'B')
+            n.set('MonitorDevice', tok)
+            n.set('FigureType', 'F')
+            n.set('AllRegion', r)
+            n.set('IsSameOnOffTextSetting', '1')
+            for case, col, fr in (('off', off, self.LAMP3_DEFAULT[0]), ('on', on, self.LAMP3_DEFAULT[1])):
+                c = gs1.Node('variable', 'DisplayCase', note=case)
+                c.set('LampFrame', rgb565(frame))
+                c.set('LampBrush', f'{rgb565(col)},#0,8')
+                c.set('Font', _font(text_color, size, True))
+                c.items.append(self._lib3_frame(fr, r, col))
+                c.items += _labels(label)
+                n.items.append(c)
+            return n
+        n = self._obj('Rectangle' if shape == 'rect' else 'Ellipse', 3)
+        n.set('Layer', '0')
+        n.set('Pen', rgb565(frame))
+        n.set('Brush', f'{rgb565(off)},{rgb565(off)},8')
+        n.set('Region', _region(x1, y1, x2, y2))
+        la = gs1.Node('variable', 'LampAttribute')
+        la.set('Device', tok)
+        la.set('Pen', rgb565(frame))
+        la.set('Brush', f'{rgb565(on)},{rgb565(on)},8')
+        n.items.append(la)
+        return n
+
     def bar(self, device, x1, y1, x2, y2, max=100, min=0, color='green', horizontal=True, bits32=False,
             name=None):
-        """bar graph inside a white frame (system library Frame_3)"""
+        """bar graph inside a white frame (system library Frame_3); GOT3000: plain bar graph (GTD3 default)"""
+        if self.p.ed == 3:
+            n = self._obj('BarGraph', 3, objregion=_region(x1, y1, x2, y2), name=name)
+            n.set('MonitorDevices', f'{{{dev(device, 32 if bits32 else 16)}}}1')
+            g = gs1.Node('variable', 'GraphSpec')
+            g.set('InnerFrame', 'LBRT')
+            if horizontal:
+                g.set('IsHorizontal', '1')
+            w = ((y2 - y1) if horizontal else (x2 - x1)) - 8
+            g.set('GraphWidth', str(w if w > 4 else 4))
+            g.set('GraphInterval', '50')
+            g.set('Limit', f'I{int(max)},I{int(min)},I0')
+            n.items.append(g)
+            c = gs1.Node('variable', 'GraphCase', note='No. 1')
+            c.set('Brush', f'{rgb565(color)},{rgb565(color)},8')
+            n.items.append(c)
+            return n
         n = self._obj('BarGraph', 3, objregion=_region(x1 + 10, y1, x2 - 9, y2), name=name)
         n.delete('AnchorNo')
         n.set('MonitorDevices', f'{{{dev(device, 32 if bits32 else 16)}}}1')
@@ -333,15 +451,17 @@ class Screen:
         n.set('MonitorDevice', dev(device))
         n.set('Alignment', 'C')
         n.set('VAlignment', 'C')
-        n.set('Font', f'-1,O,1,{size}')
+        n.set('Font', f'-1,P,{size}x100%{size}' if self.p.ed == 3 else f'-1,O,1,{size}')
         n.set('CommentGroup', 'I1')
+        if self.p.ed == 3:
+            n.set('IsSameOnOffTextSetting', '0')
         for case, t, col in (('off', off_text, off_color), ('on', on_text, on_color)):
             c = gs1.Node('variable', 'DisplayCase', note=case)
             c.set('PlateColor', '-1')
             c.set('CommentNo', '-3')
             c.set('String', txt(t))
             c.set('OverrideCommentAttr', '1')
-            c.set('CaseFont', f'{rgb565(col)},O')
+            c.set('CaseFont', f"{rgb565(col)},{'P' if self.p.ed == 3 else 'O'}")
             n.items.append(c)
         return n
 
@@ -357,7 +477,7 @@ class Screen:
     def clock(self, x1, y1, x2, y2, kind='time', size=24, color='black'):
         """GOT clock: kind 'time' (hh:mm:ss) or 'date' (yyyy/mm/dd)"""
         n = self._obj('ClockPrint', 3, objregion=_region(x1, y1, x2, y2))
-        n.set('Font', f'{rgb565(color)},O,1,{size}')
+        n.set('Font', _font(color, size, num=True) if self.p.ed == 3 else f'{rgb565(color)},O,1,{size}')
         n.set('FormatField', '2' if kind == 'time' else '1')
         n.set('DateFormat', '0')
         n.set('DateType', '0')
@@ -374,7 +494,7 @@ class Screen:
         words = (int(chars) + 1) // 2
         n.set('MonitorDevices', f'{{{dev(device, 16, signed=False)}}}{words}')
         n.set('DisplayWidth', str(int(chars)))
-        n.set('Font', f'{rgb565(color)},O,1,{size}')
+        n.set('Font', _font(color, size, num=True) if self.p.ed == 3 else f'{rgb565(color)},O,1,{size}')
         return n
 
     def comment(self, device, group, x1, y1, x2, y2, size=20, color='black', name=None):
@@ -386,13 +506,13 @@ class Screen:
         n.set('Alignment', 'C')
         n.set('VAlignment', 'C')
         n.set('PreviewNo', '1')
-        n.set('Font', f'-1,O,1,{size}')
+        n.set('Font', f'-1,P,{size}x100%{size}' if self.p.ed == 3 else f'-1,O,1,{size}')
         n.set('CommentGroup', f'I{int(group)}')
         c = gs1.Node('variable', 'DisplayCase', note='normal')
         c.set('PlateColor', '-1')
         c.set('CommentNo', '-1')
         c.set('OverrideCommentAttr', '1')
-        c.set('CaseFont', f'{rgb565(color)},O')
+        c.set('CaseFont', f"{rgb565(color)},{'P' if self.p.ed == 3 else 'O'}")
         n.items.append(c)
         return n
 
@@ -401,7 +521,8 @@ class Screen:
         n = self._obj('SimpleAlarm', 3, objregion=_region(x1, y1, x2, y2))
         n.delete('AnchorNo')
         n.set('PlateColor', rgb565(bg))
-        n.set('Font', '-1,M,2')
+        if self.p.ed == 2:
+            n.set('Font', '-1,M,2')
         n.set('MonitorDevices', f'{{{dev(device)}}}{int(count)}')
         n.set('MessageCommentGroup', str(int(group)))
         return n
@@ -420,8 +541,33 @@ class Screen:
     _ORDER = ('{DATA,KEY,WORD,SET,RST,ALT,MMT,BAS,OV1,OV2,OV3,OV4,OV5,SP1,SP2,STAT,STAT_BAS,STAT_OV1,'
               'STAT_OV2,STAT_OV3,STAT_OV4,STAT_OV5,STAT_SP1,STAT_SP2,STAT_DLG,DLG}')
 
-    def _switch(self, otype, x1, y1, x2, y2, label, color, on_color, text_color, size, lamp, name):
+    SW3_DEFAULT = ('FA Material Switch : SW_03_0', 'FA Material Switch : SW_03_1')
+
+    def _switch(self, otype, x1, y1, x2, y2, label, color, on_color, text_color, size, lamp, name, frames=None):
         r = _region(x1, y1, x2, y2)
+        if self.p.ed == 3:
+            fo, fn = frames or self.SW3_DEFAULT
+            n = self._obj('TouchSwitch', 1, objregion=r, name=name)
+            n.set('DisplayTrigger', f'DEVICE_ON;{dev(lamp)}' if lamp else 'NONE')
+            n.set('ObjectType', otype)
+            n.set('FigureType', 'F')
+            n.set('AllRegion', r)
+            n.set('ResponseRegion', r)
+            n.set('Buzzer', 'A')
+            n.set('IsSameOnOffTextSetting', '1')
+            for case, typ, col, fr in (('off', '1', color, fo), ('on', '2', on_color or color, fn)):
+                c = gs1.Node('variable', 'DisplayCase', note=case)
+                c.set('Type', typ)
+                c.set('SwitchBrush', '#0,#0,8')
+                c.set('SwitchFrame', '#3FBFFF')
+                c.set('Font', _font(text_color, size, True))
+                c.items.append(self._lib3_frame(fr, r, col))
+                c.items += _labels(label)
+                n.items.append(c)
+            a = gs1.Node('variable', 'Actions')
+            a.set('Order', self._ORDER)
+            n.items.append(a)
+            return n, a
         n = self._obj('TouchSwitch', 1, objregion=r, name=name)
         n.set('DisplayTrigger', f'DEVICE_ON;{dev(lamp)}' if lamp else 'NONE')
         n.set('ObjectType', otype)
@@ -435,7 +581,7 @@ class Screen:
             c.set('Type', typ)
             c.set('SwitchBrush', f'{rgb565(col)},#0,8')
             c.set('SwitchFrame', '#FFFF')
-            c.set('Font', f'{rgb565(text_color)},BO,1,{size}')
+            c.set('Font', _font(text_color, size, True))
             c.items.append(_switch_frame(x1, y1, x2, y2, rgb565(col), case == 'on'))
             c.items += _labels(label)
             n.items.append(c)
@@ -478,10 +624,13 @@ class Screen:
         n = self._obj(_cls, 3, objregion=r, name=name)
         if _cls == 'NumberInput':
             n.delete('AnchorNo')
-        n.set('MonitorDevice', dev(device, 32 if bits32 else 16, signed=fmt != 'udec'))
+        tok = dev(device, 32 if bits32 or (fmt == 'real' and self.p.ed == 3) else 16, signed=fmt != 'udec')
+        if fmt == 'real' and self.p.ed == 3:
+            tok = tok.replace('/I2', '/F2')      # GOT3000 real = 'F' token
+        n.set('MonitorDevice', tok)
         n.set('NumberFormat', self._FMT[fmt].format(d=digits, dp=decimals))
-        n.set('Font', f'-1,T,1,{size},#0,-1,GTD2_7SEG')
-        n.set('PreviewValueString', '0')
+        n.set('Font', f'-1,,{size}x100%{size}' if self.p.ed == 3 else f'-1,T,1,{size},#0,-1,GTD2_7SEG')
+        n.set('PreviewValueString', '123456' if self.p.ed == 3 else '0')
         c = gs1.Node('variable', 'DisplayCase', note='normal')
         c.set('PlateColor', '-1')
         c.set('CaseFont', rgb565(color))
@@ -573,6 +722,29 @@ class Screen:
         f.items.append(im)
         return f
 
+    def _lib3_frame(self, title, r, color=None):
+        """GOT3000 library frame (vector or PNG) harvested from .GTY projects (gt3_harvest); color recolours
+        vector parts (ParamColor)"""
+        lib = _lib3_index()
+        if title not in lib:
+            raise KeyError(f'no GOT3000 library part {title!r}: run gt3_harvest on folders with .GTY projects '
+                           f'({len(lib)} parts known)')
+        meta = lib[title]
+        data = open(os.path.join(_assets(), 'lib3', meta['file']), 'rb').read()
+        f = gs1.Node('variable', 'ObjectFrame')
+        f.set('UiLibId', meta['UiLibId'])
+        f.set('Title', txt(title))
+        for k in ('ResizeFrameType', 'OriginalFrameWidth', 'ResizeFrameWidth'):
+            if meta.get(k) is not None:
+                f.set(k, meta[k])
+        im = gs1.Node('class', meta['cls'])
+        im.set('Region', r)
+        if meta['cls'] == 'GOTVectorImage':
+            im.set('ParamColor', rgb565(color) if color else meta.get('ParamColor', '#0'))
+        im.set('ImageFilePos', self._bin_add(data))
+        f.items.append(im)
+        return f
+
     def image_lamp(self, device, off_img, on_img, x1, y1, x2, y2, label=None, text_color='white', size=16,
                    name=None):
         """bit lamp whose off/on looks are PNG files or library parts (see gt3 parts list)"""
@@ -585,8 +757,9 @@ class Screen:
         n.set('IsSameOnOffTextSetting', '1')
         for case, img in (('off', off_img), ('on', on_img)):
             c = gs1.Node('variable', 'DisplayCase', note=case)
-            c.set('Font', f'{rgb565(text_color)},BO,1,{size}')
-            c.items.append(self._img_frame(img, r))
+            c.set('Font', _font(text_color, size, True))
+            c.items.append(self._lib3_frame(img, r) if self.p.ed == 3 and not os.path.exists(img)
+                           else self._img_frame(img, r))
             c.items += _labels(label)
             n.items.append(c)
         return n
@@ -607,7 +780,8 @@ class Screen:
     def polyline(self, points, color='black'):
         n = self._obj('Polyline', 3)
         n.delete('AnchorNo')
-        n.set('Use', 'F')
+        if self.p.ed == 2:
+            n.set('Use', 'F')
         n.set('Pen', rgb565(color))
         n.set('Points', '{' + ';'.join(f'{int(x)},{int(y)}' for x, y in points) + '}')
         return n
@@ -629,7 +803,10 @@ class Screen:
         return n
 
     def meter(self, device, x, y, max=100, min=0, warn_high=None, warn_low=None, bits32=False, name=None):
-        """horizontal bar meter 'Bar Meter Vivid 1' (fixed 298x95) at x,y"""
+        """horizontal bar meter 'Bar Meter Vivid 1' (fixed 298x95) at x,y.
+        GOT3000: round meter 'Circle Meter (Real)' (fixed 201x201) harvested from a .GTY"""
+        if self.p.ed == 3:
+            return self._meter3(device, x, y, max, min, warn_high, warn_low, bits32, name)
         mdir = os.path.join(_assets(), 'meter')
         if not os.path.exists(os.path.join(mdir, 'bar_meter.gs1')):
             raise FileNotFoundError('no bar meter template: run gt3_harvest on a project that uses '
@@ -666,6 +843,41 @@ class Screen:
             c = gs1.Node('variable', 'ObjectCommon'); c.set('UserName', txt(name)); t.items.insert(0, c)
         return self.add(t)
 
+    def _meter3(self, device, x, y, max, min, warn_high, warn_low, bits32, name):
+        mdir = os.path.join(_assets(), 'lib3')
+        f = os.path.join(mdir, 'meter.gs2')
+        if not os.path.exists(f):
+            raise FileNotFoundError('no GOT3000 meter template: run gt3_harvest on a .GTY that has a graphical meter')
+        t = gs1.loads(open(f, 'rb').read()).root
+        x0, y0 = (int(v) for v in t.get('ObjectRegion').split(',')[:2])
+        dx, dy = int(x) - x0, int(y) - y0
+
+        def sh(v, n):
+            vals = [int(a) for a in v.split(',')]
+            return ','.join(str(a + (dx if i % 2 == 0 else dy)) if i < n else str(a) for i, a in enumerate(vals))
+        for k in ('ObjectRegion', 'AllRegion'):
+            t.set(k, sh(t.get(k), 4))
+        g = t.find('GraphSpec')[0]
+        for k in ('CenterPos', 'DataAreaPos'):
+            if g.get(k):
+                g.set(k, sh(g.get(k), 2))
+        t.set('MonitorDevice', dev(device, 32 if bits32 else None))
+        g.set('Limit', f'I{int(max)},I{int(min)}')
+        g.set('Border1', f'I{int(warn_high if warn_high is not None else max)}')
+        g.set('Border2', f'I{int(warn_low if warn_low is not None else min)}')
+        g.set('PreviewValue', f'I{(int(max) + int(min)) // 2}')
+        # cached dial renders (scale labels of the template range): dropped so GTD3 redraws them from
+        # Limit/Border (verified in GTD3_3000: 0..200 dial after removal)
+        t.items = [it for it in t.items if not (isinstance(it, gs1.Node)
+                                                and it.name in ('FramePeriodImage', 'FrameCommaImage'))]
+        for sub in t.walk():
+            v = sub.get('ImageFilePos')
+            if v and v.startswith('@'):
+                sub.set('ImageFilePos', self._bin_add(open(os.path.join(mdir, v[1:]), 'rb').read()))
+        if name:
+            c = gs1.Node('variable', 'ObjectCommon'); c.set('UserName', txt(name)); t.items.insert(0, c)
+        return self.add(t)
+
     def alarm_table(self, alarm_id, x1, y1, x2, y2, rows=8, title_color='black', text_color='black',
                     line='grey', columns=('occurred', 'comment', 'restored'), windows_font=True):
         """user-alarm history table for UserAlarm <alarm_id> (Project.user_alarm creates one)"""
@@ -683,9 +895,26 @@ class Screen:
             c.set('Width', str(widths[col]))
             if col != 'comment':
                 for k, v in (('AllFormat', '0' if col == 'occurred' else '2'), ('DateFormat', '0'),
-                             ('DateType', '0'), ('Delimiter', '0'), ('TimeType', '0'), ('TimePadding', '#30')):
+                             ('DateType', '0'), ('Delimiter', '0'),
+                             *((('DatePadding', '#30'),) if self.p.ed == 3 and col == 'occurred' else ()),
+                             ('TimeType', '0'), ('TimePadding', '#30')):
                     c.set(k, v)
             n.items.append(c)
+        if self.p.ed == 3:      # layout of a real GT37 alarm display
+            tc = gs1.Node('variable', 'TextColorSwitching'); tc.set('FixedColors', '{' + rgb565(text_color) + '}')
+            n.items.append(tc)
+            for k, v in (('TitleFont', _font(title_color)), ('AlarmFont', '-1'), ('CursorFont', rgb565(text_color)),
+                         ('NumberofRows', str(rows)), ('DisplayHeadRow', '1'), ('LinePen', rgb565(line)),
+                         ('Sort', '1'), ('SortMode', 'D'), ('ObservationUserAlarmID', str(alarm_id))):
+                n.set(k, v)
+            pf = self.p._entry(self.id)
+            pf = pf.find('Profile') if pf is not None else None
+            if pf:
+                cur = {x for x in (pf[0].get('UseUserAlarmNos') or '{}').strip('{}').split(',') if x}
+                pf[0].set('UseUserAlarmNos', '{' + ','.join(sorted(cur | {str(alarm_id)}, key=int)) + '}',
+                          after='_UseUDMinchoFontCJK')
+                self.p._touch('PROJECT')
+            return n
         if windows_font:   # comments drawn with a Windows font -> Thai renders correctly
             n.set('IsUseWindowsFontComment', '1')
         tc = gs1.Node('variable', 'TextColorSwitching'); tc.set('FixedColors', '{' + rgb565(text_color) + '}')
@@ -700,17 +929,23 @@ class Screen:
 
 class Project:
     def __init__(self, path):
-        z = _z()
+        self.ed = edition_of(path)
+        z = _z(self.ed)
         self.path = path
         self.o = z['new_zio']()
         if not z['load'](self.o, path):
             raise IOError(f'cannot open {path}')
         self.files = {n: None for n in z['names'](self.o)}
+        if 'SRC-PROJECT.GS2' in self.files:
+            self.ed = 3
+        self.sx = 'GS2' if self.ed == 3 else 'GS1'     # source text files
+        self.cx = 'A30' if self.ed == 3 else 'A20'     # compiled files
+        _ED[0] = self.ed
         self._screens = {}
         self.dirty = set()
         self.removed = set()
         self._cdocs = {}
-        self.proj = gs1.loads(self.read('SRC-PROJECT.GS1'))
+        self.proj = gs1.loads(self.read(f'SRC-PROJECT.{self.sx}'))
 
     open = classmethod(lambda cls, path: cls(path))
 
@@ -759,10 +994,31 @@ class Project:
             if ce.get('ImagePath') and ce.get('ImagePath') in self.files:
                 clone_bin = self.read(ce.get('ImagePath'))
         else:
-            hdr = self.read('SRC-PROJECT.GS1').decode('latin1').split('\n')[0]
+            hdr = self.read(f'SRC-PROJECT.{self.sx}').decode('latin1').split('\n')[0]
             doc = gs1.Doc(hdr, gs1.Node('class', 'Screen'), '')
             r = doc.root
             r.set('Title', txt(title))
+        if not clone and self.ed == 3:      # layout of a GT Designer3 (GOT3000) 1.401 screen
+            if kind.upper() == 'B':
+                r.set('WindowPreview', 'D,1,1,1,1,,1,1,1')
+            r.set('TransparentColor', '-1')
+            if kind.upper() == 'B':
+                r.set('PopupAlarmSetting', 'B')
+            if size is None:
+                size = self.proj.root.get('BaseScreenSizeXY', '1024,768') if kind.upper() == 'B' else '318,176'
+            r.set('SizeXY', size if isinstance(size, str) else f'{size[0]},{size[1]}')
+            r.set('IsUseCommonDesign', '1')
+            r.set('Background', rgb888('white' if background == '#FFFF' else background))
+            att = gs1.Node('variable', 'Attribute')
+            att.items.append(gs1.Node('class', 'ScriptSetting'))
+            kw = gs1.Node('class', 'ScreenKeyWindowCustom')
+            kw.set('IsPrioritizedScreenSettingForKeyCursorMove', '0')
+            att.items.append(kw)
+            att.items.append(gs1.Node('class', 'TriggerAction'))
+            r.items.append(att)
+            if not title:
+                r.delete('Title')
+        elif not clone:
             if kind.upper() == 'B':
                 r.set('WindowPreview', 'D,1,1,1,1')
             if size is None:
@@ -779,12 +1035,13 @@ class Project:
             r.items.append(att)
         if title:
             doc.root.set('Title', txt(title))
-        path = f'SRC-{sid}.GS1'
+        path = f'SRC-{sid}.{self.sx}'
         e = gs1.Node('class', 'ScreenEntry')
         e.set('Id', sid)
-        e.set('Title', txt(title))
+        if title or self.ed == 2:
+            e.set('Title', txt(title))
         if kind.upper() == 'B':
-            e.set('WindowPreview', 'D,1,1,1,1')
+            e.set('WindowPreview', 'D,1,1,1,1,,1,1,1' if self.ed == 3 else 'D,1,1,1,1')
         e.set('Path', path)
         if clone_bin is not None:
             e.set('ImagePath', f'SRC-{sid}.BIN')
@@ -814,11 +1071,36 @@ class Project:
     # ---------------------------------------------------------------- common settings / alarms
     def common(self):
         if not hasattr(self, '_common'):
-            self._common = gs1.loads(self.read('SRC-COMMON.GS1'))
+            self._common = gs1.loads(self.read(f'SRC-COMMON.{self.sx}'))
         return self._common
 
+    # GOT3000 keeps alarm observation / logging / recipe in their own SRC-*.GS2, named in SRC-PROJECT
+    PATH_ORDER3 = ('CommonSettingPath', 'AlarmObservationPath', 'LoggingPath', 'RecipePath', 'ApplicationLogPath')
+
+    def set_path(self, key, value):
+        r = self.proj.root
+        if r.get(key) is None:
+            prev = [k for k in self.PATH_ORDER3[:self.PATH_ORDER3.index(key)] if r.get(k) is not None]
+            r.set(key, value, after=prev[-1] if prev else None)
+            self._touch('PROJECT')
+        return r.get(key)
+
+    def side(self, key, fname, cls, create=True):
+        """(path, doc) of a GOT3000 side file (AlarmObservationPath -> SRC-ALARM.GS2 ...)"""
+        path = self.proj.root.get(key)
+        if path and path in self.files:
+            return path, gs1.loads(self.read(path))
+        if not create:
+            return None, None
+        hdr = self.read(f'SRC-PROJECT.{self.sx}').decode('latin1').split('\n')[0]
+        return self.set_path(key, fname), gs1.Doc(hdr, gs1.Node('class', cls), '')
+
     def user_alarms(self):
-        ao = self.common().root.find('AlarmObservation')
+        if self.ed == 3:
+            _, d = self.side('AlarmObservationPath', 'SRC-ALARM.GS2', 'AlarmObservation', create=False)
+            ao = [d.root] if d else []
+        else:
+            ao = self.common().root.find('AlarmObservation')
         out = []
         for u in (ao[0].children('UserAlarm') if ao else []):
             out.append({'id': int(u.get('UserAlarmID')), 'devices': u.get('AlarmDevices'),
@@ -827,18 +1109,24 @@ class Project:
             m = re.match(r'\{([^}]+)\}(\d+)', a['devices'] or '')
             if m:
                 a['devices'] = f'{gt3dev.decode(m[1])[0]} x{m[2]}'
+            elif a['devices']:      # explicit list {tok,tok,...}
+                a['devices'] = [gt3dev.decode(x)[0] for x in a['devices'].strip('{}').split(',')]
         return out
 
     def user_alarm(self, device, count, comment_group, first_comment=1, alarm_id=None):
         """add a user alarm observation: <count> bits from <device> (M600 ...), message = comment
         <first_comment>+i of <comment_group>. Returns the alarm id for Screen.alarm_table()."""
-        root = self.common().root
-        ao = root.find('AlarmObservation')
-        if ao:
-            ao = ao[0]
+        if self.ed == 3:
+            apath, adoc = self.side('AlarmObservationPath', 'SRC-ALARM.GS2', 'AlarmObservation')
+            ao = adoc.root
         else:
-            ao = gs1.Node('class', 'AlarmObservation')
-            root.items.insert(0, ao)
+            root = self.common().root
+            ao = root.find('AlarmObservation')
+            if ao:
+                ao = ao[0]
+            else:
+                ao = gs1.Node('class', 'AlarmObservation')
+                root.items.insert(0, ao)
         used = [int(u.get('UserAlarmID')) for u in ao.children('UserAlarm')]
         aid = alarm_id or (max(used + [0]) + 1)
         if aid in used:
@@ -847,8 +1135,10 @@ class Project:
         if not tok.endswith('/b'):
             raise ValueError('user_alarm needs a bit device (M, X, B, D100.b0 ...)')
         u = gs1.Node('variable', 'UserAlarm')
-        for k, v in (('AlarmMode', 'H'), ('ActionBufferFull', 'D'), ('BufferCapacity', '3,100'),
-                     ('UserAlarmID', str(aid)), ('Cycle', '20'), ('GeneralCommentGroup', str(comment_group)),
+        g3 = self.ed == 3     # GOT3000 layout as in a real GT37 project (mode N, alarm name)
+        for k, v in (('AlarmMode', 'N' if g3 else 'H'), ('ActionBufferFull', 'D'),
+                     ('BufferCapacity', '1,100' if g3 else '3,100'), ('UserAlarmID', str(aid)),
+                     *((('UserAlarmName', f'Alarm{aid}'),) if g3 else ()), ('Cycle', '20'), ('GeneralCommentGroup', str(comment_group)),
                      ('AlarmDevices', f'{{{tok}}}{count}')):
             u.set(k, v)
         u.set('Details', '{' + ','.join(['1'] * count) + '}')
@@ -864,7 +1154,14 @@ class Project:
                 el.set(k, v)
             u.items.append(el)
         ao.items.append(u)
-        self._touch('COMMON')
+        if self.ed == 3:
+            self.files[apath] = gs1.dumps(adoc)
+            if 'Trans.ini' in self.files:
+                import settings
+                settings._trans(self, {('Edit', 'ALARMOBS'): '1', ('Delete', 'ALARMOBS'): '0'})
+            self._touch('PROJECT')
+        else:
+            self._touch('COMMON')
         return aid
 
     # ---------------------------------------------------------------- comment groups
@@ -895,16 +1192,21 @@ class Project:
         if e is None:
             e = gs1.Node('class', 'CommentEntry')
             e.set('GroupNo', str(g))
-            e.set('Path', f'SRC-C-{g}.GS1')
-            for i in range(1, 5):
+            e.set('Path', f'SRC-C-{g}.{self.sx}')
+            ncol = 1 if self.ed == 3 else 4      # GOT3000 entries: Column1 only, no UseHQFont
+            for i in range(1, ncol + 1):
                 e.set(f'Column{i}', '0')
-            e.set('UseHQFont', '0')
+            if self.ed == 2:
+                e.set('UseHQFont', '0')
             root = self.proj.root
             last = [i for i, it in enumerate(root.items) if isinstance(it, gs1.Node) and it.name in ('CommentEntry', 'ScreenEntry')]
+            if self.ed == 3 and not any(root.items[i].name == 'CommentEntry' for i in last):
+                last = [i for i, it in enumerate(root.items) if isinstance(it, gs1.Prop)
+                        and it.key in self.PATH_ORDER3] or last
             root.items.insert(last[-1] + 1 if last else len(root.items), e)
-            hdr = self.read('SRC-PROJECT.GS1').decode('latin1').split('\n')[0]
+            hdr = self.read(f'SRC-PROJECT.{self.sx}').decode('latin1').split('\n')[0]
             doc = gs1.Doc(hdr, gs1.Node('class', 'Comment'), '')
-            for i in range(1, 5):
+            for i in range(1, ncol + 1):
                 doc.root.set(f'Column{i}', '0')
             self._cdocs[g] = doc
             self._touch('PROJECT')
@@ -949,7 +1251,7 @@ class Project:
 
     def _a20(self, sid):
         kind, no = sid.split('-')
-        return f"{'BAS' if kind == 'B' else 'WIN'}{int(no):05d}.A20"
+        return f"{'BAS' if kind == 'B' else 'WIN'}{int(no):05d}.{self.cx}"
 
     def _drop_compiled(self, sid):
         a = self._a20(sid)
@@ -992,20 +1294,20 @@ class Project:
             if sid.startswith('C-'):
                 g = int(sid[2:])
                 self.files[self._centry(g).get('Path')] = gs1.dumps(self._cdocs[g])
-                self.files.pop(f'CMTGR{g:03d}.A20', None)
+                self.files.pop(f'CMTGR{g:03d}.{self.cx}', None)
                 continue
             if sid == 'PROJECT':
                 continue
             if sid == 'COMMON':
-                self.files['SRC-COMMON.GS1'] = gs1.dumps(self._common)
+                self.files[f'SRC-COMMON.{self.sx}'] = gs1.dumps(self._common)
                 continue
             if sid in self._screens:
                 e = self._entry(sid)
                 self.files[e.get('Path')] = gs1.dumps(self._screens[sid].doc)
                 self._drop_compiled(sid)
-        self.files['SRC-PROJECT.GS1'] = gs1.dumps(self.proj)
+        self.files[f'SRC-PROJECT.{self.sx}'] = gs1.dumps(self.proj)
         self._mark_trans()
-        z = _z()
+        z = _z(self.ed)
         o = z['new_zio']()
         keep = []
         for n in list(self.files):

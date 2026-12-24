@@ -42,7 +42,11 @@ CODES = {
 # register block), 8D U\G (any module), 9A #, DE-E1 U3En\HG(?). Probe GTX 19 Dec 2026.
 BY_NAME = {v[0]: k for k, v in CODES.items()}
 BY_UP = {k.upper(): v for k, v in BY_NAME.items()}
-TOKEN = re.compile(r'^([0-9A-F]+)\.([0-9A-F]+)(?:@([0-9A-F]+)\.([0-9A-F]+))?/([biuI])$')
+TOKEN = re.compile(r'^([0-9A-F]+)\.([0-9A-F]+)(?:@([0-9A-F]+)\.([0-9A-F]+))?/([biuIF])(2?)$')
+# GOT3000 (GT Designer3 GOT3000, verified on a real GT37 project 24 Dec 2026): PLC device code + 0x8000
+# (M 8013, D 8083), GOT devices + 0x100 (GB 101, GD 102, VGD 10B); word devices carry a '2' after the
+# size letter (D100 = '8083.640/i2', D100.b3 = '8083.643/b2'); 'F' = real.
+G3_GOT = {0x01: 0x101, 0x02: 0x102, 0x0B: 0x10B}
 _NAMES = '|'.join(re.escape(n) for n in sorted(BY_NAME, key=len, reverse=True))
 NAME = re.compile(r'^(?:(\d+)-(\d+)\s+)?(' + _NAMES + r')([0-9A-F]+)(?:\.b?(\d+))?$', re.I)
 
@@ -53,7 +57,11 @@ def decode(tok):
     if not m:
         raise ValueError(f'not a device token: {tok}')
     code, addr, net, st, size = int(m[1], 16), int(m[2], 16), m[3], m[4], m[5]
-    if code == 0:
+    if code & 0x8000:
+        code &= 0x7FFF
+    elif code in G3_GOT.values():
+        code &= 0xFF
+    elif code == 0:
         return None, 0          # '0.0/u' = device not set
     if code not in CODES:
         raise KeyError(f'unknown device code 0x{code:X} in {tok}')
@@ -69,10 +77,10 @@ def decode(tok):
         s = name + (f'{addr:X}' if hexa else str(addr))
     if net is not None:
         s = f'{int(net, 16)}-{int(st, 16)} {s}'
-    return s, {'b': 1, 'i': 16, 'u': 16, 'I': 32}[size]
+    return s, {'b': 1, 'i': 16, 'u': 16, 'I': 32, 'F': 32}[size]
 
 
-def encode(dev, size=None, signed=True):
+def encode(dev, size=None, signed=True, ed=2):
     """'D7000' -> '83.1B580/i'; '1-5 D7000',32 -> '83.1B580@1.5/I'; 'D4500.b0' -> '83.11940/b'; 'M500' -> '13.1F4/b'"""
     m = NAME.match(dev.strip())
     if not m:
@@ -94,4 +102,13 @@ def encode(dev, size=None, signed=True):
             raise ValueError(f'bit of a bit device: {dev}')
         addr, t = a, 'b'
     at = f'@{int(net):X}.{int(st):X}' if net else ''
+    if ed == 3:
+        if code >= 0x10:
+            code |= 0x8000
+        elif code in G3_GOT:
+            code = G3_GOT[code]
+        else:
+            raise KeyError(f'GOT3000 code for {name} not verified yet')
+        if word:
+            t += '2'
     return f'{code:X}.{addr:X}{at}/{t}'

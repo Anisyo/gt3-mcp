@@ -1,5 +1,5 @@
-"""gt3-mcp: MCP server for Mitsubishi GT Designer3 (GOT2000) projects (.GTX) - read and draw screens
-without driving the GUI. All .GTX I/O runs in a 32-bit worker (GT Designer3's zipmgr.dll / COM server).
+"""gt3-mcp: MCP server for Mitsubishi GT Designer3 projects - GOT2000 (.GTX) and GOT3000 (.GTY) - read and
+draw screens without driving the GUI. All .GTX I/O runs in a 32-bit worker (GT Designer3's zipmgr.dll / COM server).
 """
 import json
 import os
@@ -80,6 +80,13 @@ def gt3_comments(path: str, group: int | None = None) -> dict:
 
 
 @mcp.tool()
+def gt3_settings(path: str, reveal_passwords: bool = False) -> dict:
+    """Project-level settings: GOT type/IP, PLC connection (model, driver, IP/port/protocol), security
+    levels, logging, recipes, project scripts (with text). Edit with gt3_edit settings ops."""
+    return _job({'op': 'settings', 'path': _abs(path), 'reveal': reveal_passwords})
+
+
+@mcp.tool()
 def gt3_devices(path: str, screens: list[str] | None = None) -> dict:
     """Cross-reference of every PLC/GOT device used on the screens: [screen, objectID, object type, property, device]."""
     return _job({'op': 'devices', 'path': _abs(path), 'screens': screens})
@@ -145,8 +152,33 @@ def gt3_edit(path: str, ops: list[dict], out: str | None = None, validate: bool 
         create/edit a comment group (text or [col1..col4]; null deletes a row)
       {"op":"replace_text","from":"เครื่อง 1","to":"เครื่อง 2","screens":[..]?}  in labels/texts
       {"op":"set_raw","screen":"B-8","gs1":"<whole screen GS1>"}
+    Project settings (read them with gt3_settings):
+      {"op":"plc","type":"iQ-R"|"iQ-F"?,"ip":"192.168.3.39"?,"unit":"RCPU"|"FX5CPU"?,"station":1?}
+        CH1 Ethernet controller; port/protocol follow the unit (RCPU 5006/UDP, FX5CPU 5562/TCP, GTD3 forces
+        them); device codes are not converted; other makers/models = GTD3 Controller Setting
+      {"op":"got_ip","ip":"192.168.3.18","subnet":"255.255.255.0"?,"gateway":"0.0.0.0"?}
+      {"op":"security","level_device":"D900","passwords":{"1":"1234","2":"5678"}}  level mode 1-15
+        (replaces the password table)   {"op":"security","off":true}
+      {"op":"logging_add","name":"LOG1","device":"D100","count":10,"trigger":"cycle:1s"|"rise:M10",
+        "records":100,"files":10,"buffer":2}   {"op":"logging_remove","no":1}
+      {"op":"recipe_add","title":"RCP1","device":"D2000","count":10,"records":5,"read":"M51","write":"M50",
+        "record_no_device":"D1990"}   (record values: enter on the GOT or in GTD3)
+      {"op":"script_add","text":"[w:D100] = [w:D100] + 1;","trigger":"rise:M60"|"cycle:500ms"|"always"}
+        {"op":"script_remove","no":1}
+      GOT type is read-only here (GTD3 converts the whole project: Common > GOT Type Setting).
 
-    Compiled data (A20) of every touched screen is dropped; GT Designer3 rebuilds it on the next
+    GOT3000 (.GTY, GT Designer3 GOT3000): screens/edits as above; add types text, rect, line, circle, polygon,
+    clock, ascii, number, number_input, lamp (Lamp + vector library frame 'FA Material Lamp : L_01_0/_1', recoloured, label inside;
+    shape='figure' = Ellipse/Rectangle + LampAttribute, no label),
+    switch_bit/word/screen/window (library frame, default 'FA Material Switch : SW_03_0/_1', recoloured),
+    image (PNG), image_lamp (GOT3000 library titles: gt3_parts(got3000=True), filled by gt3_harvest on .GTY
+    folders), alarm_table, bar, meter, comment, status_text, alarm_line, table, polyline; ops user_alarm,
+    comments_set, logging_add/remove, recipe_add, plc (ip/station), got_ip, script_add/remove (same script
+    language as GOT2000), security (level_device only - GOT3000 passwords belong to operator accounts, binary).
+    Not yet on GOT3000: operator accounts/passwords, PLC type change. Colours: names or '#RRGGBB'. No COM loader exists for
+    GOT3000: validate re-parses only - open the result in GT Designer3 (GOT3000) to confirm.
+
+    Compiled data (A20 / A30) of every touched screen is dropped; GT Designer3 rebuilds it on the next
     conversion (Simulator Activate or Write to GOT, then Save).
     Every touched screen is checked against a schema learned from 42 real projects (unknown
     class / property = refused unless force=True). validate=True also loads the result in
@@ -155,7 +187,7 @@ def gt3_edit(path: str, ops: list[dict], out: str | None = None, validate: bool 
     dst = _out(src, out)
     if os.path.exists(dst) and _locked(dst):
         return {'ok': False, 'error': f'{dst} is open in another program (close it in GT Designer3 first)'}
-    tmp = dst + '.tmp.GTX'
+    tmp = os.path.splitext(dst)[0] + '.tmp' + os.path.splitext(dst)[1]
     res = _job({'op': 'edit', 'path': src, 'ops': ops, 'out': tmp, 'force': force})
     if not res.get('ok'):
         if os.path.exists(tmp):
@@ -178,10 +210,10 @@ def gt3_edit(path: str, ops: list[dict], out: str | None = None, validate: bool 
 
 
 @mcp.tool()
-def gt3_parts(filter: str = '') -> dict:
+def gt3_parts(filter: str = '', got3000: bool = False) -> dict:
     """Library part titles usable as images in gt3_edit image / image_lamp (lamps, switches, keys, tabs
     from the GTD3 libraries). Off/on pairs differ in _0_/_1_. Empty until gt3_harvest has run on this PC."""
-    return _job({'op': 'parts', 'filter': filter})
+    return _job({'op': 'parts', 'filter': filter, 'got3000': got3000})
 
 
 @mcp.tool()

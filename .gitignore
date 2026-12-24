@@ -4,3 +4,4 @@ __pycache__/
 *.egg-info/
 *.bak
 *.tmp.GTX
+*.tmp.GTY

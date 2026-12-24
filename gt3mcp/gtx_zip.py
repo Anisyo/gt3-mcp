@@ -1,6 +1,6 @@
 import ctypes, os
 from ctypes import c_void_p, c_bool, c_wchar_p, c_int
-APP=r"C:\Program Files (x86)\MELSOFT\GTD3_2000\App"
+APP=os.environ.get("GT3MCP_GTD3_APP", r"C:\Program Files (x86)\MELSOFT\GTD3_2000\App")
 os.add_dll_directory(APP)
 z=ctypes.CDLL(os.path.join(APP,'zipmgr.dll'))
 k32=ctypes.windll.kernel32; k32.VirtualAlloc.restype=c_void_p

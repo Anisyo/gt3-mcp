@@ -12,9 +12,9 @@ sys.path.insert(0, HERE)
 
 import gs1      # noqa: E402
 import gt3dev   # noqa: E402
-from gtx import Project, untxt, txt, dev   # noqa: E402
+from gtx import Project, untxt, txt, dev, edition_of   # noqa: E402
 
-TOK = re.compile(r'([0-9A-F]+)\.([0-9A-F]+)(@[0-9A-F]+\.[0-9A-F]+)?/([biuI])')
+TOK = re.compile(r'(?<![0-9A-F])([0-9A-F]+)\.([0-9A-F]+)(@[0-9A-F]+\.[0-9A-F]+)?/([biuIF])(2?)')
 
 
 def _rstrip(v):
@@ -26,10 +26,10 @@ def _rstrip(v):
 
 def _info(p):
     r = p.proj.root
-    return {'got_id': r.get('GOTId'), 'plc_id': r.get('PLCId'), 'size': r.get('BaseScreenSizeXY'),
+    return {'edition': 'GOT3000' if p.ed == 3 else 'GOT2000', 'got_id': r.get('GOTId'), 'plc_id': r.get('PLCId'), 'size': r.get('BaseScreenSizeXY'),
             'version': r.get('SoftwareVersionString'),
             'screens': [{'id': s, 'title': t} for s, t in p.screens()],
-            'user_alarms': p.user_alarms() if 'SRC-COMMON.GS1' in p.files else [],
+            'user_alarms': p.user_alarms() if f'SRC-COMMON.{p.sx}' in p.files else [],
             'comment_groups': p.comment_groups(),
             'files': len(p.files)}
 
@@ -91,12 +91,13 @@ def _classes(scr):
 def _shift(token, frm, to, count):
     """move token inside [frm, frm+count) to the same offset from 'to' (same type+station)"""
     m = TOK.fullmatch(token)
-    code, addr, st, size = int(m[1], 16), int(m[2], 16), m[3] or '', m[4]
+    code, addr, st, size = int(m[1], 16), int(m[2], 16), m[3] or '', m[4] + (m[5] or '')
     f = TOK.fullmatch(dev(frm))
     t = TOK.fullmatch(dev(to))
     if int(f[1], 16) != code or (f[3] or '') != st:
         return token
-    word = gt3dev.CODES[code][1]
+    base = code & 0x7FFF if code & 0x8000 else (code & 0xFF if code in gt3dev.G3_GOT.values() else code)
+    word = gt3dev.CODES[base][1]
     unit = 16 if word else 1
     lo = int(f[2], 16)
     hi = lo + count * unit
@@ -106,8 +107,45 @@ def _shift(token, frm, to, count):
     return f'{int(t[1], 16):X}.{new:X}{t[3] or ""}/{size}'
 
 
+GOT3000_OK = {'new_screen', 'delete_screen', 'set_title', 'add_raw', 'remove', 'move', 'set', 'replace_device',
+              'replace_text', 'set_raw', 'add', 'user_alarm', 'comments_set', 'logging_add', 'logging_remove',
+              'recipe_add', 'plc', 'got_ip', 'security', 'script_add', 'script_remove'}
+# drawing types whose GOT3000 layout was checked against a real GT37 project
+GOT3000_ADD = {'text', 'rect', 'line', 'circle', 'polygon', 'clock', 'ascii', 'number', 'number_input', 'lamp',
+               'switch_bit', 'switch_word', 'switch_screen', 'switch_window', 'image', 'image_lamp', 'alarm_table',
+               'bar', 'meter', 'comment', 'status_text', 'alarm_line', 'table', 'polyline'}
+
+
 def _apply(p, op):
     k = op.pop('op')
+    import settings as S
+    if p.ed == 3 and k not in GOT3000_OK:
+        raise NotImplementedError(f"'{k}' is not available for GOT3000 projects yet (object/setting formats not "
+                                  f"verified); available: {sorted(GOT3000_OK)}")
+    if p.ed == 3 and k == 'add' and op.get('type') not in GOT3000_ADD:
+        raise NotImplementedError(f"add type '{op.get('type')}' not available for GOT3000 yet; "
+                                  f"available: {sorted(GOT3000_ADD)}")
+    if k == 'security':
+        if op.get('off'):
+            return S.security_off(p)
+        return S.security(p, op['level_device'], op.get('passwords') or {})
+    if k == 'logging_add':
+        return S.logging_add(p, op['name'], op['device'], op.get('count', 1), op.get('trigger', 'cycle:1s'),
+                             op.get('records', 100), op.get('files', 10), op.get('buffer', 2),
+                             op.get('signed', True), op.get('bits32', False))
+    if k == 'logging_remove':
+        return S.logging_remove(p, op['no'])
+    if k == 'script_add':
+        return S.script_add(p, op['text'], op.get('trigger', 'always'), op.get('no'))
+    if k == 'script_remove':
+        return S.script_remove(p, op['no'])
+    if k == 'recipe_add':
+        return S.recipe_add(p, op['title'], op['device'], op.get('count', 1), op.get('records', 3),
+                            op.get('read'), op.get('write'), op.get('record_no_device'), op.get('signed', True))
+    if k == 'plc':
+        return S.plc(p, op.get('type'), op.get('ip'), op.get('unit'), op.get('station'))
+    if k == 'got_ip':
+        return S.got_ip(p, op.get('ip'), op.get('subnet'), op.get('gateway'))
     if k == 'new_screen':
         s = p.new_screen(op['kind'], op['no'], op.get('title', ''), op.get('size'), op.get('background', '#FFFF'),
                          op.get('clone'))
@@ -245,6 +283,18 @@ def run(job):
         import tempfile
         from gtd3_com import GTD3
         src = os.path.abspath(job['path'])
+        if edition_of(src) == 3:
+            # GT Designer3 (GOT3000) ships no COM server: re-open the container and re-parse every source file
+            p = Project.open(src)
+            bad = {}
+            for n in p.files:
+                if n.upper().endswith(('.GS2', '.GS1')):
+                    try:
+                        gs1.loads(p.read(n))
+                    except Exception as e:
+                        bad[n] = str(e)
+            return {'valid': not bad, 'parse_errors': bad, 'com': 'not available for GOT3000',
+                    'note': 'structure check only: open the file in GT Designer3 (GOT3000) to confirm'}
         d = tempfile.mkdtemp(prefix='gt3val_')
         tmp = os.path.join(d, 'in.GTX')
         shutil.copyfile(src, tmp)
@@ -278,14 +328,28 @@ def run(job):
     if k == 'parts':
         from gtx import parts
         from harvest import ASSETS
-        pl = parts(job.get('filter', ''))
+        pl = parts(job.get('filter', ''), 3 if job.get('got3000') else 2)
         r = {'parts': pl, 'assets': ASSETS}
         if not pl and not job.get('filter'):
             r['hint'] = 'no library parts yet: run gt3_harvest on folders with .GTX projects'
         return r
     if k == 'harvest':
-        from harvest import harvest
-        return harvest(job['paths'])
+        from harvest import harvest, harvest3
+        gty = [x for x in job['paths'] if os.path.isdir(x) or x.upper().endswith('.GTY')]
+        gtx = [x for x in job['paths'] if os.path.isdir(x) or x.upper().endswith('.GTX')]
+        r = harvest(gtx) if gtx else {}
+        if gty:     # separate worker run: GOT3000 needs GTD3_3000's zipmgr.dll
+            import subprocess
+            import tempfile
+            with tempfile.TemporaryDirectory() as d:
+                jf, of = os.path.join(d, 'j.json'), os.path.join(d, 'o.json')
+                json.dump({'op': 'harvest3', 'paths': gty}, open(jf, 'w', encoding='utf-8'))
+                subprocess.run([sys.executable, '-I', os.path.abspath(__file__), jf, of], timeout=1700)
+                r.update(json.load(open(of, encoding='utf-8')))
+        return r
+    if k == 'harvest3':
+        from harvest import harvest3
+        return harvest3(job['paths'])
     p = Project.open(job['path'])
     if k == 'info':
         return _info(p)
@@ -302,6 +366,9 @@ def run(job):
         if job.get('group') is None:
             return {'groups': {g: len(p.comments(g)) for g in p.comment_groups()}}
         return {'group': job['group'], 'rows': {str(k): _rstrip(v) for k, v in p.comments(int(job['group'])).items()}}
+    if k == 'settings':
+        import settings as S
+        return S.settings(p, job.get('reveal', False))
     if k == 'devices':
         return {'devices': _devices(p, job.get('screens'))}
     if k == 'edit':
@@ -312,13 +379,15 @@ def run(job):
             except Exception as e:
                 raise RuntimeError(f'op #{i} {op.get("op")}: {type(e).__name__}: {e}')
         touched = sorted(x for x in p.dirty if x not in ('PROJECT', 'COMMON') and not x.startswith('C-'))
-        warn = {sid: w for sid in touched if sid in p._screens for w in [check_screen(p._screens[sid])] if w}
+        warn = {} if p.ed == 3 else {sid: w for sid in touched if sid in p._screens for w in [check_screen(p._screens[sid])] if w}
         if warn and not job.get('force'):
             return {'ok': False, 'error': 'schema check failed (pass force=true to write anyway)', 'schema': warn}
         out = job['out']
         p.save(out)
         return {'saved': out, 'results': res, 'recompile': touched, 'schema': warn}
     if k == 'check':
+        if p.ed == 3:
+            return {'schema': {}, 'note': 'schema was learned from GOT2000 projects; not applied to GOT3000'}
         return {'schema': {sid: w for sid, _ in p.screens() for w in [check_screen(p.screen(sid))] if w}}
     raise ValueError(f'unknown job {k}')
 
